@@ -1,0 +1,6 @@
+{
+  "name": "Compose Workbench",
+  "description": "A Storybook, Flow Builder, interactive Jetpack Compose Showcase, and multi-module Kotlin/KSP project generator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

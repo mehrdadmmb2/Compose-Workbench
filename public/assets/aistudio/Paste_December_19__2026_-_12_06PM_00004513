@@ -1,0 +1,1144 @@
+# Build Compose Workbench — A Complete Storybook & Prototyping Platform for Jetpack Compose
+
+## 1. Your Role
+
+Act as a senior software engineering team with expertise in:
+
+- Android Studio and IntelliJ Platform plugin development.
+- Kotlin, Jetpack Compose and Android architecture.
+- Kotlin Symbol Processing (KSP).
+- Gradle Plugin Development and Android Gradle Plugin (AGP).
+- UI/UX design tools and visual editors.
+- Software architecture, automated testing and developer tooling.
+
+Your task is to design and build a complete, production-quality developer tool called **Compose Workbench**.
+
+Do not build a simple demonstration or a basic component gallery. Build a comprehensive development environment for discovering, documenting, previewing, testing, connecting and prototyping real Jetpack Compose components.
+
+The product should feel like a combination of:
+
+- Storybook
+- Figma-style Flow Builder
+- Interactive UI Playground
+- Android Studio Plugin
+- Automated Showcase APK Generator
+
+You are responsible for the complete implementation, not just the architecture or a technical proposal.
+
+---
+
+# 2. Product Vision
+
+Compose Workbench allows Android developers to register their Jetpack Compose components using annotations.
+
+The plugin automatically discovers registered components, organizes them into categories and provides a visual environment where developers can:
+
+1. Browse all their Composable components.
+2. Preview components independently.
+3. Change component parameters interactively.
+4. Create and manage mock data.
+5. Define multiple visual states for each component.
+6. Build complete screen collections.
+7. Connect screens using a visual Flow Builder.
+8. Simulate user interactions and navigation.
+9. Preview different themes, screen sizes and configurations.
+10. Generate an installable APK containing the Showcase environment.
+
+The main purpose is to let developers build and demonstrate UI prototypes using their actual project components, without implementing a complete application or production navigation system.
+
+**Core principle: Components must be real components from the developer's project. Do not generate fake UI representations of existing components.**
+
+---
+
+# 3. Product Architecture
+
+Build the system using separate, well-defined modules.
+
+Recommended architecture:
+
+```text
+compose-workbench/
+│
+├── annotations/
+│   └── Annotation definitions
+│
+├── ksp-processor/
+│   └── Compile-time component discovery
+│
+├── runtime/
+│   └── Compose Showcase runtime
+│
+├── gradle-plugin/
+│   └── Build integration and APK tasks
+│
+├── android-studio-plugin/
+│   └── Android Studio UI and IDE integration
+│
+├── sample-app/
+│   └── Real demonstration project
+│
+├── integration-tests/
+│   └── End-to-end tests
+│
+└── documentation/
+    └── Installation and usage guides
+```
+
+You may adjust this structure when necessary, but keep the responsibilities separated.
+
+### Required technologies
+
+- Kotlin as the primary language.
+- Jetpack Compose for the Showcase runtime.
+- KSP for compile-time annotation processing.
+- Gradle Plugin Development for build integration.
+- IntelliJ Platform Plugin SDK for Android Studio integration.
+- Kotlin serialization or an equivalent reliable serialization solution for project configuration and mock data.
+- A native Android Studio interface using supported IntelliJ Platform UI APIs.
+
+Use official APIs and libraries whenever possible.
+
+Before selecting dependency versions, inspect the available Android Studio, Kotlin, Gradle and AGP versions and verify compatibility using current official documentation.
+
+Do not blindly select the newest versions if they are incompatible.
+
+Avoid unnecessary dependencies.
+
+---
+
+# 4. Annotation System
+
+The developer should be able to register Composable functions with simple annotations.
+
+Example:
+
+```kotlin
+@Composable
+@WorkbenchComponent(
+    id = "primary-button",
+    name = "Primary Button",
+    category = "Buttons",
+    description = "Main application button",
+    tags = ["button", "primary", "action"]
+)
+fun PrimaryButton(
+    text: String = "Continue",
+    enabled: Boolean = true,
+    onClick: () -> Unit = {}
+) {
+    // Actual component implementation
+}
+```
+
+The processor must discover annotations automatically during compilation.
+
+### Required annotations
+
+Implement at least these annotations:
+
+**1. WorkbenchComponent**
+
+Registers an individual reusable Composable.
+
+Properties:
+
+- id
+- name
+- category
+- description
+- tags
+
+**2. WorkbenchScreen**
+
+Registers a complete screen that can be used inside the Flow Builder.
+
+Properties:
+
+- id
+- name
+- category
+- description
+- tags
+- optional thumbnail configuration
+
+**3. WorkbenchParam**
+
+Allows developers to customize how a parameter is represented in the Workbench interface.
+
+It should support things such as:
+
+- Display label.
+- Control type.
+- Initial value.
+- Minimum and maximum values.
+- Available options for enum-like parameters.
+- Mock data provider where applicable.
+
+**4. WorkbenchMockData**
+
+Allows developers to register reusable mock data providers and example datasets.
+
+**5. WorkbenchTheme**
+
+Allows registration of custom application themes for showcase purposes.
+
+You may introduce additional annotations when they provide genuine value.
+
+### Parameter discovery
+
+Automatically recognize common Kotlin parameter types:
+
+| Parameter | UI Control |
+|---|---|
+| String | Text field |
+| Boolean | Switch |
+| Int | Numeric input or slider |
+| Float | Numeric input or slider |
+| Double | Numeric input or slider |
+| Enum | Dropdown |
+| Modifier | Automatic Modifier handling |
+| Callback | Event handler |
+| Nullable supported types | Nullable control |
+| Custom objects | Registered mock provider or manual Story |
+
+Do not attempt unsafe generic reflection to execute arbitrary Kotlin functions.
+
+Use KSP to generate type-safe invocation code wherever possible.
+
+### Important limitation
+
+Not every Composable can be instantiated automatically.
+
+Some require complex objects, dependency injection, ViewModels, repositories or custom content slots.
+
+Provide a manual Story API for such cases.
+
+Example:
+
+```kotlin
+@Composable
+@WorkbenchScreen(
+    id = "user-profile",
+    name = "User Profile"
+)
+fun UserProfileWorkbenchStory() {
+
+    val user = WorkbenchMocks.current
+        .getJson("user-profile")
+
+    UserProfileScreen(
+        // Convert mock JSON into your actual domain model.
+    )
+}
+```
+
+The API may be improved during implementation.
+
+Unsupported components must produce helpful diagnostics rather than silently disappearing or crashing the Showcase.
+
+---
+
+# 5. Component Explorer
+
+Create a complete Component Explorer inside Android Studio.
+
+### Main interface
+
+Use a professional, modern developer-tool design.
+
+Recommended layout:
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│ Compose Workbench                 Search       Settings  │
+├───────────────┬──────────────────────────┬───────────────┤
+│               │                          │               │
+│ Categories    │      Live Preview        │  Properties   │
+│               │                          │               │
+│ Buttons       │                          │  Text         │
+│ Inputs        │                          │  Enabled      │
+│ Cards         │                          │  Background   │
+│ Dialogs       │                          │  Width        │
+│ Navigation    │                          │               │
+│ Custom        │                          │  Mock Data    │
+│               │                          │               │
+├───────────────┴──────────────────────────┴───────────────┤
+│ Component Details | Code | States | Documentation       │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Features
+
+- Automatic discovery of all registered components.
+- Hierarchical categories.
+- Search by name, ID, category and tags.
+- Favorites.
+- Recently viewed components.
+- Component description.
+- Source file navigation.
+- Source code inspection.
+- Parameter controls.
+- Live parameter updates.
+- Reset to default parameters.
+- Copy component ID.
+- Component dependencies where identifiable.
+
+Allow developers to create and rename custom categories.
+
+Category changes must not require editing the original component source.
+
+Support multiple modules in the same Android project.
+
+---
+
+# 6. Live Preview System
+
+Build a reliable preview system.
+
+The actual Compose functions must execute inside an Android runtime environment.
+
+Do not pretend that arbitrary Jetpack Compose functions can be rendered directly inside a Swing or HTML panel.
+
+The architecture should support:
+
+- Preview inside the generated Showcase application.
+- Preview screenshots inside the Android Studio plugin.
+- Interactive execution on an emulator or physical device.
+- Updating the preview when component parameters change.
+- Fast refresh when a new build is necessary.
+- Clear loading, compilation and runtime error states.
+
+The developer should be able to choose a component and immediately understand its real appearance.
+
+Support:
+
+- Light theme.
+- Dark theme.
+- Custom themes.
+- Different screen sizes.
+- Portrait and landscape.
+- RTL and LTR.
+- Different font scales.
+- Different Android API configurations when supported.
+
+Provide an option to preview components with and without their surrounding application theme.
+
+---
+
+# 7. States and Interactive Controls
+
+Each component should support multiple named states.
+
+Example:
+
+```text
+Primary Button
+
+States:
+- Default
+- Disabled
+- Loading
+- Success
+- Error
+- Custom
+```
+
+Allow developers to:
+
+- Create a state.
+- Rename a state.
+- Duplicate a state.
+- Change its parameter values.
+- Delete a state.
+- Select a default state.
+- Switch between states quickly.
+
+Store states in project configuration files.
+
+Do not overwrite original component code when modifying states.
+
+---
+
+# 8. Mock Data Management
+
+Build a complete Mock Data management system.
+
+Developers should be able to create reusable mock datasets.
+
+Example:
+
+```json
+{
+  "user": {
+    "id": 1001,
+    "name": "Alex",
+    "email": "alex@example.com",
+    "isPremium": true
+  },
+  "products": [
+    {
+      "id": 1,
+      "title": "Product One",
+      "price": 120
+    }
+  ]
+}
+```
+
+Required functionality:
+
+- Create, edit and delete datasets.
+- Import JSON.
+- Export JSON.
+- Duplicate datasets.
+- Name datasets.
+- Assign datasets to components and screens.
+- Support multiple scenarios.
+- Preview JSON structure.
+- Validate JSON.
+- Display understandable errors for incompatible mock data.
+
+Support custom Kotlin mock providers for complex domain models.
+
+Provide sample datasets for demonstration.
+
+Mock data must be available to registered Story functions through a documented runtime API.
+
+All mock data functionality must work offline.
+
+---
+
+# 9. Flow Builder
+
+This is one of the most important parts of the product.
+
+Create a visual Flow Builder that allows developers to create interactive application prototypes.
+
+The UI should be inspired by node-based editors and Figma-style flow design tools.
+
+### Visual layout
+
+```text
+       ┌─────────────────┐
+       │   Login Screen  │
+       └────────┬────────┘
+                │
+             Login
+                │
+                ▼
+       ┌─────────────────┐
+       │   Home Screen   │
+       └────────┬────────┘
+                │
+             Profile
+                │
+                ▼
+       ┌─────────────────┐
+       │  Profile Screen │
+       └─────────────────┘
+```
+
+### Required features
+
+- Add registered screens to the canvas.
+- Drag and drop nodes.
+- Connect screens using visual connectors.
+- Delete connections.
+- Rename nodes.
+- Define a starting screen.
+- Zoom in and out.
+- Pan the canvas.
+- Select and inspect nodes.
+- Organize large flows.
+- Save and restore flows.
+- Duplicate flows.
+- Create multiple independent flows.
+- Validate missing screens and invalid connections.
+
+The Flow Builder should be a genuinely interactive editor, not just a static diagram.
+
+### Navigation simulation
+
+A developer should be able to execute a Flow.
+
+Example:
+
+1. Start at Login.
+2. Enter mock credentials.
+3. Click Login.
+4. Navigate to Home.
+5. Click Profile.
+6. Navigate to Profile.
+
+Implement a lightweight Workbench navigation runtime that is independent of the application's production navigation architecture.
+
+### Event system
+
+Provide a documented API for connecting real component actions to prototype navigation.
+
+Example concept:
+
+```kotlin
+val workbench = LocalWorkbench.current
+
+LoginScreen(
+    onLogin = {
+        workbench.trigger("login.success")
+    }
+)
+```
+
+The Flow Builder connects `login.success` to another screen.
+
+Support:
+
+- Named events.
+- Navigation events.
+- Back navigation.
+- Reset flow.
+- Event logging.
+- Unconnected event warnings.
+
+Do not require developers to implement their actual production navigation just to test a prototype.
+
+Support mock state transitions where appropriate.
+
+---
+
+# 10. Showcase Runtime Application
+
+Create a professional Showcase application using Jetpack Compose.
+
+This is the actual Android runtime used to render and execute registered components.
+
+It should contain:
+
+- Component Gallery.
+- Component Detail.
+- Parameter Editor.
+- Screen Gallery.
+- Flow Runner.
+- Mock Data Manager.
+- Theme Selector.
+- Device Configuration.
+
+The Showcase application must use the generated registry and real components.
+
+It must not be a manually maintained list of demonstration components.
+
+### Runtime requirements
+
+- Smooth navigation.
+- Proper state management.
+- Error handling.
+- Support for large component catalogs.
+- Configuration preservation where appropriate.
+- Good performance.
+- Modern and consistent UI.
+
+The Showcase runtime must remain separate from the IDE plugin implementation.
+
+---
+
+# 11. APK Export
+
+APK export is a core product feature.
+
+The developer must be able to generate an installable Showcase APK from Android Studio.
+
+Provide:
+
+- Build Showcase APK action.
+- Build progress.
+- Build logs.
+- Error reporting.
+- APK output path.
+- Open output folder.
+- Install on connected device.
+- Launch on emulator.
+- Build configuration selection.
+
+### Important architectural requirement
+
+Implement two export modes with clear limitations.
+
+**Mode A — Embedded Showcase APK**
+
+For components located inside the existing Android application module.
+
+Integrate a debug-only Workbench Activity and runtime into the application.
+
+The generated debug APK should contain the real app and the Workbench environment.
+
+Do not affect release builds or production behavior.
+
+**Mode B — Standalone Showcase APK**
+
+For registered components located in Android library modules.
+
+Generate or use a dedicated Showcase host application that depends on the selected UI library modules.
+
+The resulting APK should be independently installable.
+
+Do not claim this mode works for arbitrary components that exist only in an Android application module and cannot be consumed as a library.
+
+The plugin must inspect project dependencies and explain limitations clearly.
+
+### Build reliability
+
+Use actual Gradle build tasks.
+
+Do not create a fake APK or rename an unrelated APK.
+
+Preserve the developer's existing build configuration.
+
+Never silently modify release signing configuration.
+
+Prefer debug builds by default.
+
+---
+
+# 12. Multi-Module Support
+
+Real Android applications frequently contain multiple modules.
+
+Support component discovery across multiple Android modules.
+
+For example:
+
+```text
+app/
+core-ui/
+design-system/
+feature-login/
+feature-profile/
+feature-dashboard/
+```
+
+The developer should be able to select which modules are included in the Showcase.
+
+Provide:
+
+- Module discovery.
+- Module selection.
+- Module-level component registries.
+- Aggregation of component metadata.
+- Duplicate ID detection.
+- Missing dependency diagnostics.
+- Proper handling of module dependencies.
+
+Ensure generated registries are accessible to the Showcase runtime.
+
+Do not assume that KSP automatically discovers or aggregates every declaration from every dependency.
+
+Implement a real, tested aggregation strategy.
+
+If some module configuration is required, provide a simple and documented DSL.
+
+---
+
+# 13. Theme and Design System Explorer
+
+Add a section for inspecting registered design-system elements.
+
+Support:
+
+- Color palettes.
+- Typography.
+- Shapes.
+- Spacing tokens.
+- Custom themes.
+- Light and dark variations.
+
+Allow developers to preview design-system elements and copy their identifiers or values.
+
+Where automatic extraction is unsafe or impossible, provide explicit registration APIs.
+
+Do not claim to automatically discover arbitrary local variables inside a composable.
+
+---
+
+# 14. Project Configuration and Persistence
+
+All Workbench project settings should be saved within the project.
+
+Recommended structure:
+
+```text
+project-root/
+│
+├── .compose-workbench/
+│   ├── config.json
+│   ├── components.json
+│   ├── mock-data/
+│   ├── states/
+│   ├── flows/
+│   ├── themes/
+│   └── screenshots/
+│
+└── ...
+```
+
+Use versioned configuration schemas.
+
+Requirements:
+
+- Automatic creation.
+- Validation.
+- Backward-compatible migrations where practical.
+- Safe writes.
+- Clear error messages.
+- No accidental data loss.
+- Git-friendly JSON formats.
+
+Generated build artifacts should remain in appropriate Gradle build directories.
+
+Do not mix generated code with manually maintained source files.
+
+---
+
+# 15. Android Studio Plugin UI/UX
+
+The plugin interface must look like a professional development tool.
+
+Do not build an outdated or generic settings panel.
+
+### Design direction
+
+- Modern developer-tool aesthetic.
+- Clean typography.
+- Logical spacing.
+- Strong visual hierarchy.
+- Useful icons.
+- Responsive layouts.
+- Consistent controls.
+- Dark and light IDE theme compatibility.
+- Native Android Studio integration.
+
+The main interface should contain these sections:
+
+1. Overview.
+2. Components.
+3. Screens.
+4. Flow Builder.
+5. Mock Data.
+6. Design System.
+7. Build and Export.
+8. Settings.
+
+Use a persistent navigation area.
+
+Use contextual right-side inspectors for selected components and nodes.
+
+Make all important workflows accessible without navigating through excessive dialogs.
+
+Avoid unnecessary animations that interfere with usability.
+
+### Empty states
+
+Design useful empty states for:
+
+- No components discovered.
+- No registered screens.
+- No mock datasets.
+- No Flow created.
+- Build not configured.
+
+Each empty state should explain what the developer needs to do next.
+
+### Error states
+
+Show actionable errors.
+
+For example:
+
+```text
+Component could not be registered.
+
+Reason:
+Parameter type is not supported automatically.
+
+Suggested solution:
+Create a Workbench Story wrapper for this component.
+```
+
+Never show unexplained stack traces as the primary user-facing error.
+
+---
+
+# 16. Source Navigation and Developer Experience
+
+From any component entry, the developer should be able to:
+
+- Open its original Kotlin source file.
+- Jump to its declaration.
+- Copy its ID.
+- See registration information.
+- Identify unsupported parameters.
+- Rebuild its preview.
+- Inspect errors.
+
+Implement indexing in a safe and efficient manner.
+
+Do not block Android Studio's UI thread during Gradle builds, file scans or compilation.
+
+Use background tasks, cancellation and progress reporting where appropriate.
+
+Avoid repeatedly scanning the entire project unnecessarily.
+
+Use incremental processing and caching where possible.
+
+Invalidate caches correctly when source annotations or Gradle dependencies change.
+
+---
+
+# 17. Compatibility and Reliability
+
+This project must be designed for real Android Studio users.
+
+Pay particular attention to:
+
+- Android Studio version compatibility.
+- IntelliJ Platform APIs.
+- Kotlin version compatibility.
+- KSP compatibility.
+- Gradle version compatibility.
+- AGP compatibility.
+- Jetpack Compose compiler compatibility.
+- Multi-module projects.
+- Project synchronization.
+- Build cancellation.
+- IDE restart and project reopening.
+- Large component catalogs.
+
+Do not use deprecated APIs without a documented reason.
+
+Do not silently swallow exceptions.
+
+Do not block the IDE.
+
+Do not hardcode Android SDK paths or local environment paths.
+
+Use configurable versions and documented compatibility constraints.
+
+Provide useful diagnostics when a project uses an unsupported combination.
+
+---
+
+# 18. Performance and Security
+
+This tool should work locally without requiring a cloud backend.
+
+Requirements:
+
+- Offline-first functionality.
+- No mandatory accounts.
+- No mandatory external API.
+- No source-code upload.
+- No unnecessary telemetry.
+- Safe handling of project files.
+- No arbitrary shell command execution from annotation metadata.
+- No unsafe execution of untrusted project data.
+- Correct Gradle task execution through supported integration APIs.
+
+Treat user projects as potentially large and complex.
+
+Keep scanning, code generation, rendering and UI interaction separate.
+
+---
+
+# 19. Testing Requirements
+
+Testing is mandatory.
+
+Do not consider the project complete just because it compiles.
+
+### Unit tests
+
+Test:
+
+- Annotation parsing.
+- Type recognition.
+- Parameter mapping.
+- Metadata generation.
+- Duplicate IDs.
+- Configuration serialization.
+- Mock data validation.
+- Flow validation.
+- Navigation event mapping.
+
+### Integration tests
+
+Create a sample Android project with:
+
+- Several registered buttons.
+- Input components.
+- Cards.
+- Dialogs.
+- At least three screens.
+- Multiple categories.
+- Multiple themes.
+- Multiple mock datasets.
+- An example Flow.
+- Components with supported and unsupported parameter types.
+
+Verify that the generated Showcase actually displays these components.
+
+### Build tests
+
+Test:
+
+- Gradle plugin application.
+- KSP generation.
+- Runtime registry integration.
+- Debug APK generation.
+- Multi-module discovery.
+- Invalid project configurations.
+- APK output verification.
+
+### IDE tests
+
+Test the plugin's main actions, tool window creation, project configuration and source navigation wherever supported by the test infrastructure.
+
+Use IntelliJ Platform Plugin Verifier or the appropriate official compatibility testing tools.
+
+Do not mark untested capabilities as complete.
+
+---
+
+# 20. Sample Project
+
+Create a complete demonstration application.
+
+Call it:
+
+`ComposeWorkbenchSample`
+
+It must demonstrate the product without requiring an existing user application.
+
+Include a realistic design system with:
+
+- Primary buttons.
+- Secondary buttons.
+- Text fields.
+- Search fields.
+- Cards.
+- List items.
+- Dialogs.
+- Loading indicators.
+- Empty states.
+- Error states.
+- Navigation elements.
+- Profile screen.
+- Login screen.
+- Home screen.
+- Settings screen.
+
+Register components and screens using the actual annotation system.
+
+Create at least two demonstration Flows.
+
+Include realistic mock datasets.
+
+The sample must be usable as an end-to-end acceptance test.
+
+---
+
+# 21. Documentation and Distribution
+
+Prepare professional documentation.
+
+Required files:
+
+- README.md
+- INSTALLATION.md
+- ARCHITECTURE.md
+- ANNOTATIONS.md
+- MOCK_DATA.md
+- FLOW_BUILDER.md
+- APK_EXPORT.md
+- COMPATIBILITY.md
+- CONTRIBUTING.md
+
+Explain how an Android developer installs the plugin and integrates it into an existing project.
+
+Provide copy-paste-ready Gradle configuration and Kotlin examples.
+
+Prepare a distributable Android Studio plugin ZIP.
+
+If the environment supports publishing or local installation, provide instructions for installing the plugin into Android Studio.
+
+Do not claim that a plugin has been published to JetBrains Marketplace unless it actually has been.
+
+---
+
+# 22. Development Execution Strategy
+
+You must build the complete product, but implement it in verified stages.
+
+Do not attempt to write every module simultaneously without compilation and testing.
+
+Follow this sequence:
+
+### Phase 1 — Foundation
+
+- Inspect the environment.
+- Inspect existing repository files.
+- Define architecture.
+- Initialize the project.
+- Configure Gradle.
+- Establish plugin compatibility.
+- Create all modules.
+- Verify initial builds.
+
+### Phase 2 — Annotation and Registry Engine
+
+- Implement annotations.
+- Implement KSP.
+- Implement type-safe registry generation.
+- Implement validation and diagnostics.
+- Test component discovery.
+
+### Phase 3 — Compose Runtime
+
+- Implement Showcase runtime.
+- Implement component renderer.
+- Implement parameter controls.
+- Implement states.
+- Implement theme support.
+- Implement mock data providers.
+
+### Phase 4 — Android Studio Plugin
+
+- Implement Tool Window.
+- Implement Component Explorer.
+- Implement category management.
+- Implement search.
+- Implement source navigation.
+- Implement configuration persistence.
+
+### Phase 5 — Flow Builder
+
+- Implement visual canvas.
+- Implement draggable nodes.
+- Implement connectors.
+- Implement event mapping.
+- Implement flow persistence.
+- Implement interactive runtime simulation.
+
+### Phase 6 — APK Generation
+
+- Implement Gradle integration.
+- Implement embedded Showcase mode.
+- Implement standalone Showcase mode where supported.
+- Implement build progress.
+- Implement error reporting.
+- Implement device installation and launch.
+
+### Phase 7 — Multi-Module and Design System
+
+- Implement registry aggregation.
+- Implement module selection.
+- Implement design system inspection.
+- Improve project-wide discovery.
+
+### Phase 8 — Quality and Distribution
+
+- Run tests.
+- Fix compatibility issues.
+- Improve the UI.
+- Test the sample application.
+- Validate actual APK output.
+- Prepare the plugin distribution ZIP.
+- Complete documentation.
+
+You may adjust implementation order when dependencies require it.
+
+---
+
+# 23. Working Rules
+
+These instructions are important.
+
+1. Do not stop after writing an architecture document or implementation plan. Continue with the actual code.
+2. Do not ask me unnecessary questions. Make reasonable engineering decisions and document them.
+3. Do not replace real functionality with mock implementations just to make the UI look complete.
+4. Do not create buttons that do nothing.
+5. Do not declare a feature complete unless its behavior has been implemented and tested.
+6. Do not leave critical features as TODOs.
+7. Do not make unnecessary architectural abstractions.
+8. Prefer simple, maintainable and reliable implementations over clever but fragile designs.
+9. Preserve existing project code if a repository is already present.
+10. Do not overwrite or delete unrelated files.
+11. Build and test frequently.
+12. When a build fails, diagnose and fix the root cause instead of working around it with fake code.
+13. Use real sample components to validate the entire pipeline.
+14. Make the tool usable by developers who are not familiar with its internal architecture.
+15. If a capability is technically restricted by Android, Gradle or IntelliJ Platform architecture, explain the limitation and implement the closest reliable alternative.
+16. Do not pretend that all arbitrary Composables can be automatically executed. Provide automatic support for supported parameters and a practical Story wrapper for complex ones.
+17. Maintain a clear distinction between features already working, partially implemented and not yet implemented.
+
+---
+
+# 24. Definition of Done
+
+The product is not complete until the following workflow actually works:
+
+1. A developer opens an Android project in Android Studio.
+2. They add the Compose Workbench integration.
+3. They annotate several existing Composable components.
+4. They perform a Gradle build.
+5. The KSP processor discovers the components and generates a usable registry.
+6. Android Studio displays the components inside Compose Workbench.
+7. Components appear in their correct categories.
+8. The developer selects a component.
+9. The developer changes supported parameters through visual controls.
+10. The real Compose component is rendered.
+11. The developer creates and assigns mock datasets.
+12. The developer registers several screens.
+13. The developer creates a visual Flow.
+14. The developer connects screens through named events.
+15. The developer runs the Flow and interacts with the screens.
+16. The developer changes themes and display configurations.
+17. The developer requests a Showcase APK.
+18. The real Gradle build creates an installable APK.
+19. The APK opens and displays the actual registered components and screens.
+20. The configuration remains available after closing and reopening Android Studio.
+
+All of these steps must be verified using the included sample project.
+
+---
+
+# 25. Final Delivery Report
+
+At the end, provide a clear report containing:
+
+- Implemented architecture.
+- Module structure.
+- Technologies and selected versions.
+- Supported Android Studio versions.
+- Supported Kotlin, Gradle, KSP and AGP combinations.
+- Implemented features.
+- Partially implemented features.
+- Known technical limitations.
+- Test results.
+- Build commands.
+- Plugin ZIP location.
+- Sample APK location, if successfully generated.
+- Installation instructions.
+
+Include the exact commands needed to build the plugin and sample APK.
+
+Never report successful builds or tests unless you actually executed them.
+
+## Final Objective
+
+Build Compose Workbench as a serious, extensible, professional development product.
+
+The goal is not merely to help developers preview individual Composable functions.
+
+The goal is to create a complete visual workspace where Android developers can transform their existing Jetpack Compose components into a reusable, interactive component library and build functional UI prototypes from them.
+
+Think of it as **Storybook + Figma Flow Builder + Interactive Android Showcase**, specifically designed for Jetpack Compose.
+
+Start by inspecting the current repository and environment, then proceed with implementation.
